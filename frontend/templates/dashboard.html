@@ -1,0 +1,218 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - AI Code Reviewer</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="navbar-brand">
+                <i class="fas fa-code"></i>
+                <span>AI Code Reviewer</span>
+            </div>
+            <div class="navbar-menu">
+                <span class="welcome-text">Welcome, {{ user.username }}!</span>
+                <a href="/logout/" class="nav-link">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <aside class="sidebar">
+            <div class="sidebar-menu">
+                <a href="#overview" class="menu-item active">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Overview</span>
+                </a>
+                <a href="#snippets" class="menu-item">
+                    <i class="fas fa-file-code"></i>
+                    <span>My Snippets</span>
+                </a>
+                <a href="#reviews" class="menu-item">
+                    <i class="fas fa-comments"></i>
+                    <span>Reviews</span>
+                </a>
+                <a href="#new-snippet" class="menu-item">
+                    <i class="fas fa-plus-circle"></i>
+                    <span>Upload Code</span>
+                </a>
+                <a href="#profile" class="menu-item">
+                    <i class="fas fa-user"></i>
+                    <span>Profile</span>
+                </a>
+            </div>
+        </aside>
+
+        <main class="dashboard-content">
+            <!-- Overview Section -->
+            <section id="overview" class="section">
+                <h2>Dashboard Overview</h2>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <i class="fas fa-code"></i>
+                        <h3>{{ stats.total_snippets }}</h3>
+                        <p>Code Snippets</p>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-star"></i>
+                        <h3>{{ stats.avg_quality|floatformat:0 }}</h3>
+                        <p>Average Quality</p>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-comments"></i>
+                        <h3>{{ stats.total_reviews }}</h3>
+                        <p>Reviews Received</p>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-trophy"></i>
+                        <h3>{{ user.profile.reviews_count }}</h3>
+                        <p>Reviews Given</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Upload Code Section -->
+            <section id="new-snippet" class="section">
+                <h2>Upload Code for Review</h2>
+                <form id="upload-form" class="code-upload-form">
+                    {% csrf_token %}
+                    <div class="form-group">
+                        <label for="title">Code Title</label>
+                        <input type="text" id="title" name="title" required placeholder="Name your code snippet">
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="language">Programming Language</label>
+                            <select id="language" name="language" required>
+                                <option value="">Select Language</option>
+                                <option value="python">Python</option>
+                                <option value="javascript">JavaScript</option>
+                                <option value="java">Java</option>
+                                <option value="cpp">C++</option>
+                                <option value="csharp">C#</option>
+                                <option value="php">PHP</option>
+                                <option value="ruby">Ruby</option>
+                                <option value="go">Go</option>
+                                <option value="rust">Rust</option>
+                                <option value="typescript">TypeScript</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="code_content">Code</label>
+                        <textarea id="code_content" name="code_content" required placeholder="Paste your code here..." rows="10"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="description">Description (Optional)</label>
+                        <textarea id="description" name="description" placeholder="Describe your code..." rows="3"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Analyze Code</button>
+                </form>
+                <div id="upload-result" style="display:none;" class="upload-result">
+                    <h3>Analysis Result</h3>
+                    <div id="result-content"></div>
+                </div>
+            </section>
+
+            <!-- Snippets Section -->
+            <section id="snippets" class="section">
+                <h2>My Code Snippets</h2>
+                {% if snippets %}
+                    <div class="snippets-list">
+                        {% for snippet in snippets %}
+                        <div class="snippet-card">
+                            <div class="snippet-header">
+                                <h3>{{ snippet.title }}</h3>
+                                <span class="language-badge">{{ snippet.get_language_display }}</span>
+                            </div>
+                            <p class="snippet-meta">Created: {{ snippet.created_at|date:"M d, Y" }}</p>
+                            <div class="snippet-preview">
+                                <pre><code>{{ snippet.code_content|slice:":200" }}...</code></pre>
+                            </div>
+                            <div class="snippet-actions">
+                                <button class="btn btn-sm btn-secondary" onclick="viewSnippet({{ snippet.id }})">View</button>
+                                <button class="btn btn-sm btn-primary" onclick="analyzeSnippet({{ snippet.id }})">Analyze</button>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="empty-state">No code snippets yet. Upload your first code to get started!</p>
+                {% endif %}
+            </section>
+
+            <!-- Reviews Section -->
+            <section id="reviews" class="section">
+                <h2>Recent Reviews</h2>
+                {% if recent_reviews %}
+                    <div class="reviews-list">
+                        {% for review in recent_reviews %}
+                        <div class="review-card">
+                            <div class="review-header">
+                                <h3>{{ review.code_snippet.title }}</h3>
+                                <span class="severity-badge severity-{{ review.severity }}">{{ review.get_severity_display }}</span>
+                            </div>
+                            <p class="review-by">Reviewed by: {{ review.reviewer.username }}</p>
+                            <p class="review-text">{{ review.review_text|truncatewords:30 }}</p>
+                            <div class="quality-score">
+                                Quality Score: 
+                                <span class="score">{{ review.quality_score }}/100</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="empty-state">No reviews yet. Share your code with the community!</p>
+                {% endif %}
+            </section>
+
+            <!-- Profile Section -->
+            <section id="profile" class="section">
+                <h2>My Profile</h2>
+                {% if user_profile %}
+                    <div class="profile-card">
+                        <div class="profile-header">
+                            <h3>{{ user.username }}</h3>
+                            <p>{{ user.email }}</p>
+                        </div>
+                        <div class="profile-stats">
+                            <div class="stat">
+                                <span class="label">Expertise:</span>
+                                <span class="value">{{ user_profile.expertise|default:"Not specified" }}</span>
+                            </div>
+                            <div class="stat">
+                                <span class="label">Reviews Given:</span>
+                                <span class="value">{{ user_profile.reviews_count }}</span>
+                            </div>
+                            <div class="stat">
+                                <span class="label">Member Since:</span>
+                                <span class="value">{{ user_profile.joined_date|date:"M d, Y" }}</span>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal for viewing snippet details -->
+    <div id="snippet-modal" class="modal" style="display:none;">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+
+    <script src="/static/js/dashboard.js"></script>
+</body>
+</html>
